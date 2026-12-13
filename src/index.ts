@@ -1,7 +1,7 @@
 import { init as mount } from './pulse/chart';
 import type { Theme } from './core/events';
 import type { Candle } from './core/types';
-export type { Candle, Viewport, PriceRange } from './core/types';
+export type { ChartType, Candle, Viewport, PriceRange } from './core/types';
 export type { Update } from './pulse/series';
 export type {
   JourneyStats,

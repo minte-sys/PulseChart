@@ -13,6 +13,8 @@ import {
 import { sampleFeed } from './sampleFeed';
 
 const steps: Record<Timeframe, number> = {
+  '1s': 1000,
+  '10s': 10000,
   '1m': 60000,
   '5m': 300000,
   '15m': 900000,
@@ -29,7 +31,10 @@ export type Feed = (
   symbol: string,
   interval: number,
   sink: FeedSink,
-) => { close(): void; simulate?(kind: SimulationKind): void };
+) => {
+  close(): void;
+  simulate?(kind: SimulationKind): void | [number, number];
+};
 
 export function createPulseChartAdapter(
   host: HTMLElement,
@@ -88,7 +93,10 @@ export function createPulseChartAdapter(
         connect();
       }
     },
+    setChartType: chart.setChartType,
+    setAverage: chart.setAverage,
     setTheme: chart.setTheme,
+    getHealthWindow: chart.getHealthWindow,
     focusTime: chart.focusTime,
     previewCorrection: chart.previewCorrection,
     getMetrics: chart.getMetrics,
@@ -99,8 +107,13 @@ export function createPulseChartAdapter(
     clearJourney: chart.clearJourney,
     resize: chart.resize,
     simulate(kind) {
-      if (source?.simulate) source.simulate(kind);
-      else log('Fault injection requires the sample feed', 'warn');
+      if (source?.simulate) {
+        const range = source.simulate(kind);
+        if (range) {
+          chart.resetView();
+          chart.selectRange(...range);
+        }
+      } else log('Fault injection requires the sample feed', 'warn');
     },
     onCrosshair: chart.onCrosshair,
     onRangeSelect: chart.onRangeSelect,

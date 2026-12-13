@@ -4,6 +4,12 @@ PulseChart is a framework-independent TypeScript candlestick library built on Ca
 
 [Live BTC/USD demo](https://pulsechart-minte.onrender.com/) · [Sample and fault injection](https://minte-sys.github.io/PulseChart/?feed=sample) · [Browser benchmark](https://minte-sys.github.io/PulseChart/benchmark.html) · [Design decisions](DECISIONS.md)
 
+## See one correction reverse a return
+
+In the [sample demo](https://minte-sys.github.io/PulseChart/?feed=sample), expand **Fault injection** and select **Return flip**. This deliberately advances the synthetic clock by nine intervals and revises one historical close. Journey opens on the affected range. The measured return moves from +0.42% to −0.38%. The comparison undoes only the latest correction while holding every other observation fixed. Live mode has no fault controls.
+
+Turn on **Integrity** for the health timeline beneath the chart. It covers up to 60 clock slots ending with the newest retained candle, independent of zoom. Green means observed without a flag, purple indicates a correction or out-of-order arrival, blue a duplicate, amber a delay and red an empty slot. Click a slot or use the arrows to visit flagged times. A backfill removes the missing marker. Closed hours can also appear as gaps.
+
 ## Try it in one minute
 
 Start with the sample link. It works independently of the market server.
@@ -13,6 +19,25 @@ Start with the sample link. It works independently of the market server.
 3. **Journey** — inject **Gap**, then drag across the two blank intervals through the newest candle with Journey enabled. Compare the endpoint return, the largest observed decline between closes and the observed interval count. An orange segment marks the decline when one exists. A missing price could hide a larger loss.
 
 For live prices, open the live demo and wait for **Twelve Data · live**. Open **Feed log** if the provider is unavailable. The public bridge limits concurrent connections to three and accepts up to eight connection attempts per minute per server process. Use the sample link if the service is asleep or at capacity.
+
+## Chart types
+
+Use the selector beside the moving average control or call `chart.setChartType('area')`. Supported values are `candles` (default), `line`, `area` and `ohlc`. Line and Area connect closing prices and stop at empty intervals. A single isolated close appears as a dot. OHLC bars show the open on the left and the close on the right. All views retain the same high–low price scale, selection and live subscription. Share includes the selected type.
+
+## Second charts
+
+Choose **1s** or **10s** for UTC-aligned OHLC buckets. Market mode reuses up to 2,048 recent price observations per supported symbol in this tab, including observations received on a minute chart. A fresh tab waits for its first price. The first candle may be partial. Reloading clears the cache. The shared URL restores settings only.
+
+Intervals without prices stay blank. A reconnect resumes incoming ticks without filling seconds from minute data. A gap can mean inactivity or an interrupted connection. Equal timestamp and price pairs are coalesced. For distinct prices sharing a timestamp, arrival order breaks the tie. EMA and SMA require 20 consecutive candles. Sample mode uses synthetic history on each timeframe.
+
+## Inspect the impact of a correction
+
+In sample mode, turn on **Integrity** and inject **Out of order**. The simulator revises the candle three intervals behind the current one. Choose **Journey** and drag from an earlier candle to the highlighted candle. The inspector compares return and drawdown with just that correction reversed, keeping every other observed close fixed. It uses the latest retained historical correction only when it falls inside the selection. An interior correction can change drawdown while leaving the endpoint return unchanged.
+
+- **Coverage** counts observed clock slots. Closed sessions can create gaps. Complete coverage cannot guarantee accurate prices.
+- **Share** copies the feed, symbol, interval, chart type and selected moving average. It doesn't freeze a live price, zoom, selection or simulated fault history.
+- **MA off / EMA 20 / SMA 20** selects a line over closing prices. Each run requires 20 consecutive observations. The EMA begins at their arithmetic mean. Gaps restart the warm-up. Averages are cached between data updates and hidden while previewing an original candle. When enabled, each update invalidates the cache and the next draw recalculates over retained history. The default benchmark runs with averages off.
+- **Integrity** shows the last draw duration and, in market mode, the latest event's age at receipt. This includes provider timestamp precision, buffering and clock differences. It cannot isolate network latency.
 
 ## Run locally
 
@@ -69,6 +94,7 @@ Use the ES module in dist/lib/pulsechart.js or the standalone script in dist/lib
 | setSeries(rows, intervalMs?) or setHistory(rows, intervalMs?) | Replaces the series and clears prior revision state. Rows use epoch milliseconds aligned to the first bar, numeric OHLC and optional nonnegative volume. Last duplicate in input wins. |
 | pushUpdate({candle, revision, sentAt?, receivedAt?}) | Full candle snapshot with positive integer revision per bar. Equal revisions are duplicates. Older ones are stale. Arrival times use epoch milliseconds. |
 | resize(), resetView(), jumpToLive(), focusTime(ms) | Redraw after sizing the host, restore default zoom, follow the newest bar or seek. |
+| setAverage(mode) | Choose `off`, `SMA` or `EMA` for a 20-close overlay. |
 | setTheme(theme), setIntegrityLens(bool), previewCorrection(bool), setJourneyMode(bool), clearJourney() | Control chart inspection. |
 | onCrosshair, onRangeSelect, onIntegrity, onViewDetached | Pass a callback and keep the returned unsubscribe function. |
 | getMetrics(), destroy() | Read draw metrics or release the observer, pending frame, canvas and input handlers. Destruction is idempotent. External feed owners close their own connections. |

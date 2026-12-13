@@ -10,4 +10,4 @@ export function metric(parent: HTMLElement, label: string) {
 }
 export const number = (n: number) => n.toFixed(Math.abs(n) < 10 ? 5 : 2);
 export const stamp = (time: number) =>
-  new Date(time).toISOString().slice(5, 16).replace('T', ' ');
+  new Date(time).toISOString().slice(5, 19).replace('T', ' ');

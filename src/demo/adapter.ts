@@ -12,8 +12,11 @@ import type {
 } from '../core/events';
 export interface ChartEngineAdapter {
   // ── commands ────────────────────────────────────────────────
+  setChartType?(mode: import('../core/types').ChartType): void;
+  setAverage?(mode: 'off' | 'SMA' | 'EMA'): void;
   setSymbol(symbol: string): void;
   setTimeframe(tf: Timeframe): void;
+  getHealthWindow?(): import('../core/events').HealthSlot[];
   focusTime?(time: number): void;
   previewCorrection?(enabled: boolean): void;
   getMetrics?(): {

@@ -11,6 +11,7 @@
  * Until a real engine is attached, a clearly labelled mock supplies sample data.
  */
 import './demo.css';
+import { mountHealth } from './ui/health';
 import type {
   ChartEngineAdapter,
   EngineFactory,
@@ -229,6 +230,8 @@ export function mountDemo(
   const toggleLens = (on = !state.lens) => {
     state.lens = on;
     engine?.setIntegrityLens(on);
+    if (on) health.update(engine?.getHealthWindow?.() ?? []);
+    else health.update([]);
     syncInspector();
   };
   const toggleJourney = (on = !state.journey) => {
@@ -247,7 +250,17 @@ export function mountDemo(
     toggleJourney(false);
   });
 
-  const dev = createDevPanel(shell, (k) => engine?.simulate(k));
+  const health = mountHealth(shell, (t) => engine?.focusTime?.(t));
+  d.add(health.destroy);
+  const dev = createDevPanel(shell, (k) => {
+    if (k === 'reversal') {
+      toggleLens(true);
+      toggleJourney(true);
+      shell.querySelector('details')!.open = false;
+      shell.querySelector('.inspector-body')!.scrollTop = 0;
+    }
+    engine?.simulate(k);
+  });
   d.add(dev.destroy);
 
   // Keyboard shortcuts (ignored while typing in a field)
@@ -296,7 +309,10 @@ export function mountDemo(
         journeyPanel.update(stats);
         hint.hidden = !state.journey || !!stats;
       }),
-      next.onIntegrity(integrityPanel.update),
+      next.onIntegrity((s) => {
+        integrityPanel.update(s);
+        if (state.lens) health.update(next.getHealthWindow?.() ?? []);
+      }),
       next.onEvent(dev.push),
       next.onViewDetached((detached) =>
         liveBtn.classList.toggle('is-detached', detached),

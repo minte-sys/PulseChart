@@ -13,7 +13,7 @@ export function createOhlcStrip(root: HTMLElement) {
           'H ' + bar.high.toFixed(digits),
           'L ' + bar.low.toFixed(digits),
           'C ' + bar.close.toFixed(digits),
-          new Date(bar.time).toISOString().slice(0, 16).replace('T', ' ') +
+          new Date(bar.time).toISOString().slice(0, 19).replace('T', ' ') +
             ' UTC',
           ...(bar.flags ?? []),
         ]

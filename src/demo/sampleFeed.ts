@@ -63,12 +63,44 @@ export const sampleFeed: Feed = (symbol, step, sink) => {
       if (paused) return;
       sink.log('Sample fault · ' + kind);
       switch (kind) {
+        case 'reversal': {
+          // Append a labelled synthetic run. The final selected bar is revised after the next opens.
+          const entry = bar.close;
+          const start = bar.time + step;
+          let prev = entry;
+          function sample(time: number, open: number, close: number) {
+            return {
+              time,
+              open,
+              close,
+              high: Math.max(open, close) + base * 0.0004,
+              low: Math.min(open, close) - base * 0.0004,
+            };
+          }
+          for (const [i, pct] of [
+            0, 0.12, 0.28, 0.17, 0.35, 0.53, 0.46, 0.42, 0.1,
+          ].entries()) {
+            const close = entry * (1 + pct / 100);
+            bar = sample(start + i * step, prev, close);
+            sink.update({ candle: bar, revision: ++rev });
+            prev = close;
+          }
+          offset = bar.time - Math.floor(Date.now() / step) * step;
+          const end = start + 7 * step;
+          const corrected = sample(end, entry * 1.0046, entry * 0.9962);
+          sink.update({ candle: corrected, revision: ++rev });
+          sink.log('Synthetic reversal · 9 sample intervals added');
+          return [start, end];
+        }
         case 'duplicate':
           tick();
           sink.update({ candle: bar, revision: rev });
           break;
         case 'outOfOrder': {
           const older = candle(bar.time - 3 * step);
+          // Make the historical correction visible in close-based Journey metrics.
+          older.close -= base * 0.008;
+          older.low = Math.min(older.low, older.close);
           older.high += base * 0.003;
           sink.update({ candle: older, revision: ++rev });
           break;

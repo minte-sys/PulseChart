@@ -21,6 +21,8 @@ import {
 } from './adapter';
 
 const TF_MS: Record<Timeframe, number> = {
+  '1s': 1000,
+  '10s': 10000,
   '1m': 60_000,
   '5m': 300_000,
   '15m': 900_000,

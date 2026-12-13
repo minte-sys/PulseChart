@@ -1,4 +1,4 @@
-export type Timeframe = '1m' | '5m' | '15m' | '1h' | '1D';
+export type Timeframe = '1s' | '10s' | '1m' | '5m' | '15m' | '1h' | '1D';
 export type Theme = 'dark' | 'light';
 
 export type ConnectionState =
@@ -54,6 +54,8 @@ export interface JourneyStats {
   /** Bars actually present / bars expected for the range at this timeframe. */
   barsPresent: number;
   barsExpected: number;
+  correctedInRange?: number;
+  priorMetrics?: { time: number; netReturnPct: number; maxDrawdownPct: number };
   coveragePct: number;
 }
 
@@ -71,8 +73,9 @@ export interface IntegrityReport {
   lastIssueAt?: number;
 }
 
+export type HealthSlot = { time: number; flags: BarFlag[] };
 export type SimulationKind =
-  'duplicate' | 'outOfOrder' | 'delay' | 'gap' | 'disconnect';
+  'reversal' | 'duplicate' | 'outOfOrder' | 'delay' | 'gap' | 'disconnect';
 
 /** Human-readable log line for the developer panel. */
 export interface EngineEvent {

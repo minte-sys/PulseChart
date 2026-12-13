@@ -7,6 +7,7 @@ export function createDevPanel(
   const abort = new AbortController(),
     list = $(root, 'dev-log');
   for (const kind of [
+    'reversal',
     'duplicate',
     'outOfOrder',
     'delay',
@@ -15,7 +16,12 @@ export function createDevPanel(
   ] as const) {
     const b = document.createElement('button');
     b.className = 'dev-btn dev-' + kind;
-    b.textContent = kind === 'outOfOrder' ? 'Out of order' : kind;
+    b.textContent =
+      kind === 'reversal'
+        ? 'Return flip'
+        : kind === 'outOfOrder'
+          ? 'Out of order'
+          : kind;
     b.addEventListener('click', () => simulate(kind), { signal: abort.signal });
     $(root, 'dev-actions').append(b);
   }

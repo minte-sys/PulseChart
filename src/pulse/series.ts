@@ -193,12 +193,56 @@ export class Series {
         ? 'Delayed update applied'
         : 'Update applied';
   }
+  // A bounded clock window. A missing slot has no price associated with it.
+  healthWindow(): import('../core/events').HealthSlot[] {
+    const end = this.rows.at(-1)?.time;
+    if (end === undefined) return [];
+    const start = Math.max(this.rows[0].time, end - 59 * this.interval);
+    let i = lowerBound(this.rows, start);
+    const result: import('../core/events').HealthSlot[] = [];
+    for (let time = start; time <= end; time += this.interval) {
+      const present = this.rows[i]?.time === time;
+      if (present) i++;
+      result.push({
+        time,
+        flags: present ? Array.from(this.flags.get(time) ?? []) : ['gap'],
+      });
+    }
+    return result;
+  }
   journey(a: number, b: number): JourneyStats | null {
     const rows = this.rows.slice(
       lowerBound(this.rows, Math.min(a, b)),
       lowerBound(this.rows, Math.max(a, b) + 1),
     );
     if (!rows.length) return null;
+    const correction = this.report.correction;
+    let correctedInRange = 0;
+    let priorMetrics: JourneyStats['priorMetrics'];
+    // Hold all other observations fixed and undo just the last historical revision.
+    if (
+      correction &&
+      correction.time >= rows[0].time &&
+      correction.time <= rows[rows.length - 1].time
+    ) {
+      const priorClose = (c: Candle) =>
+        c.time === correction.time ? correction.before[3] : c.close;
+      const entry = priorClose(rows[0]);
+      if (entry > 0) {
+        let priorPeak = entry,
+          worst = 0;
+        for (const bar of rows) {
+          const price = priorClose(bar);
+          priorPeak = Math.max(price, priorPeak);
+          worst = Math.min(worst, 100 * (price / priorPeak - 1));
+        }
+        priorMetrics = {
+          time: correction.time,
+          netReturnPct: 100 * (priorClose(rows[rows.length - 1]) / entry - 1),
+          maxDrawdownPct: worst,
+        };
+      }
+    }
     const first = rows[0],
       last = rows[rows.length - 1];
     let high = first,
@@ -213,6 +257,7 @@ export class Series {
     if (first.close <= 0) return null;
     // Close-to-close drawdown avoids assuming an intrabar high/low order.
     for (const c of rows) {
+      if (this.corrected.has(c.time)) correctedInRange++;
       if (c.high > high.high) high = c;
       if (c.low < low.low) low = c;
       if (c.close > peak) {
@@ -251,6 +296,8 @@ export class Series {
       directionChanges: changes,
       elapsedMs,
       barsPresent: rows.length,
+      correctedInRange,
+      priorMetrics,
       barsExpected,
       coveragePct: (100 * rows.length) / barsExpected,
     };

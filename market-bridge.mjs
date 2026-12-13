@@ -60,7 +60,8 @@ server.on('connection', (client, req) => {
   const query = new URL(req.url, 'http://localhost').searchParams;
   const symbol = query.get('symbol'),
     step = Number(query.get('step'));
-  if (!symbols.has(symbol) || !intervals.has(step)) {
+  const seconds = step === 1000 || step === 10000;
+  if (!symbols.has(symbol) || (!seconds && !intervals.has(step))) {
     client.close(1008, 'Unsupported request');
     return;
   }
@@ -183,5 +184,6 @@ server.on('connection', (client, req) => {
       if (!closed) stop();
     }
   }
-  void history();
+  // Sub-minute candles are assembled from observed WebSocket prices only.
+  if (!seconds) void history();
 });

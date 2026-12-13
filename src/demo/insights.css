@@ -1,0 +1,238 @@
+.pc-demo .pc-rail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 10px;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.pc-demo .pc-rail .ohlc {
+  min-width: 0;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border: 0;
+}
+.pc-demo .pc-rail :is(button, select) {
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-raised);
+  color: var(--text);
+  font: 500 12px system-ui;
+  padding: 3px 7px;
+  height: 28px;
+  cursor: pointer;
+}
+.pc-demo .pc-rail button {
+  color: var(--accent);
+  min-width: 58px;
+}
+.pc-demo .pc-confidence {
+  border: 1px solid var(--line-strong);
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--bg-raised);
+  font: 12px/1.6 system-ui;
+}
+.pc-demo .pc-confidence > strong {
+  color: var(--up);
+}
+.pc-demo .pc-confidence[data-gap='true'] > strong {
+  color: var(--delayed);
+}
+.pc-demo .pc-confidence .pc-change {
+  font: 12px/1.6 system-ui;
+}
+@media (max-width: 720px) {
+  .pc-demo .pc-rail {
+    padding-right: 4px;
+    gap: 3px;
+  }
+  .pc-demo .pc-rail :is(button, select) {
+    height: 34px;
+    padding: 2px 4px;
+  }
+}
+.pc-demo .pc-session {
+  font: 500 11px system-ui;
+  color: var(--accent);
+  white-space: nowrap;
+  margin-left: 8px;
+}
+@media (max-width: 940px) {
+  .pc-demo .brand-name {
+    display: none;
+  }
+  .pc-demo .topbar-group .segmented button {
+    min-width: 0;
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 720px) {
+  .pc-demo .topbar-group .segmented button {
+    padding-inline: 1px;
+    font-size: 11px;
+  }
+  .pc-demo .topbar-group .segmented {
+    gap: 0;
+  }
+  .pc-demo .pc-session {
+    font-size: 10px;
+    margin-left: 4px;
+  }
+}
+@media (max-width: 610px) and (orientation: landscape) {
+  .pc-demo .topbar-group .segmented button {
+    font-size: 10px;
+  }
+}
+/* The quote row can scroll separately from the controls on a phone. */
+@media (max-width: 540px) {
+  .pc-demo .pc-rail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 5px;
+    padding: 0 6px 4px;
+  }
+  .pc-demo .pc-rail .ohlc {
+    flex: 1 0 60%;
+    height: 24px;
+    padding: 0;
+  }
+  .pc-demo .pc-rail .pc-session {
+    margin: 0;
+    max-width: 35%;
+    overflow: hidden;
+  }
+  .pc-demo .pc-rail select {
+    flex: 1 0 30%;
+    min-width: 0;
+  }
+  .pc-demo .pc-rail select:first-of-type {
+    flex-basis: 38%;
+  }
+  .pc-demo .pc-rail :is(select, button) {
+    height: 32px;
+  }
+}
+.pc-demo {
+  grid-template-rows: var(--topbar-h) minmax(0, 1fr) auto auto;
+}
+.pc-demo .pc-health {
+  display: none;
+}
+.pc-demo.lens-on .pc-health {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding: 3px 12px;
+  color: var(--text-2);
+  font: 12px system-ui;
+}
+.pc-health .pc-track {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.pc-demo .pc-track button {
+  min-width: 0;
+  flex: 1;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.pc-track button::after {
+  content: '';
+  display: block;
+  margin: 0 1px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--up);
+  opacity: 0.6;
+}
+.pc-track button:not([data-kind='observed'])::after {
+  height: 16px;
+  opacity: 1;
+  background: #a18aff;
+}
+.pc-track button[data-kind='gap']::after {
+  background: #ed586a;
+}
+.pc-track button[data-kind='delayed']::after {
+  background: #eba634;
+}
+.pc-track button[data-kind='duplicate']::after {
+  background: #58bafa;
+}
+.pc-track button:is(:hover, [aria-pressed='true'])::after {
+  outline: 1px solid var(--text);
+  height: 21px;
+  opacity: 1;
+}
+.pc-demo .pc-health > button {
+  font: 20px system-ui;
+  color: var(--accent);
+  width: 32px;
+  height: 28px;
+  border-radius: 5px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+}
+.pc-health > button:disabled {
+  opacity: 0.4;
+}
+.pc-health output {
+  width: 236px;
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pc-demo .pc-impact {
+  border-left: 3px solid var(--accent);
+  padding: 8px 10px;
+  background: var(--bg-raised);
+  font: 12px/1.6 system-ui;
+  margin: 0 0 12px;
+}
+.pc-demo .pc-impact strong {
+  display: block;
+  font-size: 17px;
+  color: var(--accent);
+}
+.pc-demo .pc-impact[data-changed='true'] {
+  border-color: #edaa44;
+}
+.pc-demo .pc-impact[data-changed='true'] strong {
+  color: var(--text);
+}
+.pc-demo .dev-reversal::before {
+  background: var(--accent);
+}
+@media (max-width: 660px) {
+  .pc-demo.lens-on .pc-health {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 0;
+    padding: 0 8px;
+  }
+  .pc-health strong {
+    display: none;
+  }
+  .pc-health .pc-track {
+    grid-column: 1/-1;
+  }
+  .pc-demo .pc-track button {
+    height: 20px;
+  }
+  .pc-health output {
+    width: auto;
+    font-size: 11px;
+  }
+}
+@media(max-width:540px){
+ .pc-demo .pc-rail .pc-session[hidden]+.ohlc{flex-basis:100%}
+ .pc-demo .pc-rail .pc-session:not([hidden]){flex:0 0 28%}
+}

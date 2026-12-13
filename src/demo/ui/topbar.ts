@@ -30,7 +30,7 @@ export function createTopbar(
   select.value = initial.symbol;
   select.addEventListener('change', () => cb.onSymbol(select.value), opts);
   const group = $(root, 'timeframes');
-  for (const tf of ['1m', '5m', '15m', '1h', '1D'] as const) {
+  for (const tf of ['1s', '10s', '1m', '5m', '15m', '1h', '1D'] as const) {
     const b = document.createElement('button');
     b.textContent = tf;
     b.setAttribute('role', 'radio');

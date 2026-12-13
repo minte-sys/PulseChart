@@ -5,14 +5,18 @@ import {
   type IntegrityReport,
   type Theme,
 } from '../core/events';
+import { drawClosePath, drawOhlc } from '../renderers/PriceStyles';
+import { chartTypes, type ChartType } from '../core/types';
 import type { Candle } from '../core/types';
-import { calculatePriceRange, timeToX, xToTime } from '../core/Scale';
+import { movingAverage, type AverageMode } from '../core/average';
+import { priceToY, calculatePriceRange, timeToX, xToTime } from '../core/Scale';
 import { drawLabels, markDecline } from '../renderers/Overlay';
 import { drawAxes } from '../renderers/AxisRenderer';
 import { drawCandles } from '../renderers/CandleRenderer';
 import { Series, lowerBound, type Update } from './series';
 
 export function init(host: HTMLElement, interval: number, theme: Theme) {
+  let chartType: ChartType = 'candles';
   let data = new Series(interval);
   const oldPosition = host.style.position;
   const positioned = getComputedStyle(host).position === 'static';
@@ -28,6 +32,9 @@ export function init(host: HTMLElement, interval: number, theme: Theme) {
   let stats: JourneyStats | null = null;
   let dirty = true;
   let replay = false;
+  let focusedSlot: number | undefined;
+  let average: AverageMode = 'off';
+  let cached: number[] | undefined;
 
   const cross = createEmitter<OHLCView | null>(),
     range = createEmitter<JourneyStats | null>(),
@@ -72,7 +79,14 @@ export function init(host: HTMLElement, interval: number, theme: Theme) {
     schedule();
   }
   function resetView() {
-    move(edge(), Math.min(82, Math.max(5, data.rows.length + 2.5)) * interval);
+    focusedSlot = undefined;
+    move(
+      edge(),
+      Math.min(
+        82,
+        Math.max(interval < 60000 ? 24 : 5, data.rows.length + 2.5),
+      ) * interval,
+    );
   }
   function clearJourney() {
     selection = null;
@@ -86,6 +100,8 @@ export function init(host: HTMLElement, interval: number, theme: Theme) {
     const fresh = new Series(step);
     fresh.load(rows);
     data = fresh;
+    focusedSlot = undefined;
+    cached = undefined;
     replay = false;
     interval = step;
     hover = null;
@@ -97,9 +113,12 @@ export function init(host: HTMLElement, interval: number, theme: Theme) {
   function pushUpdate(update: Update) {
     if (dead) return 'Destroyed';
     const result = data.update(update);
+    cached = undefined;
     if (selection) dirty = true;
     if (following) {
-      if (data.rows.length === 1) resetView();
+      if (data.rows.length === 1 && interval < 60000)
+        move(edge(), 24 * interval);
+      else if (data.rows.length === 1) resetView();
       else move(edge());
     }
     quality.emit(data.summary());
@@ -181,7 +200,62 @@ export function init(host: HTMLElement, interval: number, theme: Theme) {
         range.emit(stats);
       }
     }
-    drawCandles(ctx, visible, view, prices, width, height, interval);
+    // Keep the OHLC scale and all analytical state identical across styles.
+    const yFor = (v: number) => priceToY(v, prices, height);
+    if (chartType === 'candles')
+      drawCandles(ctx, visible, view, prices, width, height, interval);
+    else if (chartType === 'ohlc')
+      drawOhlc(
+        ctx,
+        visible,
+        (width * interval) / duration(),
+        xFor,
+        yFor,
+        theme === 'light',
+      );
+    else
+      drawClosePath(
+        ctx,
+        visible,
+        interval,
+        xFor,
+        yFor,
+        height,
+        chartType === 'area',
+        theme === 'light',
+      );
+    // Cache across hover and pan. Draw only visible points. Hide during original-candle preview.
+    if (average !== 'off' && !replay) {
+      cached ??= movingAverage(rows, interval, average);
+      ctx.beginPath();
+      ctx.strokeStyle = theme === 'dark' ? '#ffcb68' : '#875400';
+      ctx.lineWidth = 1.7;
+      let pen = false;
+      for (let i = 0; i < visible.length; i++) {
+        const value = cached[start + i];
+        if (!Number.isFinite(value)) {
+          pen = false;
+          continue;
+        }
+        const px = xFor(visible[i].time),
+          py = priceToY(value, prices, height);
+        if (pen) ctx.lineTo(px, py);
+        else ctx.moveTo(px, py);
+        pen = true;
+      }
+      ctx.stroke();
+    }
+    if (lens && focusedSlot !== undefined) {
+      const px = xFor(focusedSlot);
+      ctx.save();
+      ctx.strokeStyle = theme === 'dark' ? '#e3efff' : '#193953';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(px, 0);
+      ctx.lineTo(px, height);
+      ctx.stroke();
+      ctx.restore();
+    }
     if (selection && stats) markDecline(ctx, stats, xFor, prices, height);
     let index = rows.length - 1;
     if (
@@ -323,6 +397,7 @@ export function init(host: HTMLElement, interval: number, theme: Theme) {
   function destroy() {
     if (dead) return;
     dead = true;
+    cached = undefined;
     abort.abort();
     cancelAnimationFrame(frame);
     canvas.remove();
@@ -332,6 +407,28 @@ export function init(host: HTMLElement, interval: number, theme: Theme) {
     data = new Series(interval);
   }
   return {
+    getHealthWindow: () => data.healthWindow(),
+    selectRange(start: number, end: number) {
+      if (dead || !latest() || ![start, end].every(Number.isFinite)) return;
+      const anchor = data.rows[0].time;
+      const align = (t: number) =>
+        anchor + Math.round((t - anchor) / interval) * interval;
+      selection = [align(start), align(end)];
+      dirty = true;
+      schedule();
+    },
+    setChartType(next: ChartType) {
+      if (!chartTypes.includes(next))
+        throw new RangeError('Invalid chart type');
+      if (next === chartType || dead) return;
+      chartType = next;
+      schedule();
+    },
+    setAverage(mode: AverageMode) {
+      average = mode;
+      cached = undefined;
+      schedule();
+    },
     setHistory,
     pushUpdate,
     resize: schedule,
@@ -342,7 +439,10 @@ export function init(host: HTMLElement, interval: number, theme: Theme) {
       storedBars: data.rows.length,
     }),
     focusTime(time: number) {
-      if (Number.isFinite(time)) move(time + duration() / 2);
+      if (Number.isFinite(time)) {
+        focusedSlot = time;
+        move(time + duration() / 2);
+      }
     },
     previewCorrection(enabled: boolean) {
       replay = enabled;
@@ -358,7 +458,10 @@ export function init(host: HTMLElement, interval: number, theme: Theme) {
     },
     setIntegrityLens(on: boolean) {
       lens = on;
-      if (!on) replay = false;
+      if (!on) {
+        replay = false;
+        focusedSlot = undefined;
+      }
       schedule();
     },
     setJourneyMode(on: boolean) {
