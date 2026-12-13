@@ -1167,3 +1167,71 @@
     white-space: normal;
   }
 }
+
+/* Keep the controls outside the plotting area on small touch screens. */
+@media (max-width: 720px), (max-height: 500px) and (max-width: 960px) {
+  .pc-demo .stage {
+    grid-template-rows: auto minmax(0,1fr) auto;
+    grid-template-columns: minmax(0,1fr);
+  }
+  .pc-demo .stage-tools {
+    position: static;
+    transform: none;
+    justify-self: center;
+    padding: 1px;
+    max-width: 100%;
+    box-shadow: none;
+  }
+  .pc-demo .tool span { display:inline; }
+  .pc-demo .tool {
+    font-size: 12px;
+    padding: 0 7px;
+    min-height: 40px;
+    gap: 4px;
+  }
+  .pc-demo .tool svg {display:none}
+  .pc-demo .ohlc {
+    overflow-x:auto;
+    scrollbar-width:thin;
+    font-size:11px;
+  }
+  .pc-demo .devpanel summary {height:38px}
+  .pc-demo .pc-replay-open {min-height:32px}
+  .pc-demo .conn {font-size:11px;padding:0 6px}
+  .pc-demo .topbar {padding:4px 8px;gap:4px 6px}
+  .pc-demo .topbar-group {gap:5px}
+  .pc-demo .symbol-select select {font-size:12px;padding-left:6px;padding-right:23px}
+  .pc-demo .segmented button {padding:0 4px}
+  .pc-demo .devpanel[open]{max-height:24dvh;overflow:auto}
+}
+@media (max-width: 720px) and (max-height: 620px) and (orientation: portrait) {
+  .pc-demo .inspector {height:26dvh}
+  .pc-demo:has(.devpanel[open]) .inspector {height:20dvh}
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width:960px) {
+  .pc-demo {--topbar-h:auto;--tap:38px}
+  .pc-demo .workspace {grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr)}
+  .pc-demo .inspector {
+    grid-row:1; grid-column:2;
+    width:clamp(182px,33vw,288px);
+    height:auto;
+    max-height:none;
+    border-left:1px solid var(--line);
+    border-radius:0;
+  }
+  .pc-demo .grip,.pc-demo .brand,.pc-demo .dev-sub {display:none}
+  .pc-demo .topbar {flex-wrap:nowrap}
+  .pc-demo .topbar-group {order:0;width:auto;flex:1}
+  .pc-demo .segmented {flex:1}
+  .pc-demo .segmented button {flex:1;min-width:0;font-size:11px}
+  .pc-demo .devpanel[open] {max-height:26dvh}
+  .pc-demo .inspector-body,.pc-demo .panel {padding:8px}
+  .pc-demo .tool {padding:0 5px;font-size:11px}
+  .pc-demo .ohlc {height:26px}
+  .pc-demo .journey-hint {max-width:95%;font-size:11px;white-space:normal}
+}
+@media (orientation:landscape) and (max-height:500px) and (max-width:600px){
+  .pc-demo .conn-label {display:none}
+  .pc-demo .conn {padding:0 3px}
+  .pc-demo .topbar-right {gap:3px}
+}

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PulseChart · Browser benchmark</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #0a1017;
+      color: #f0f5fa;
+      font: 15px/1.55 system-ui;
+      margin: 0 auto;
+      max-width: 1260px;
+      padding: 24px;
+    }
+    a {
+      color: #76d4ff;
+    }
+    h1 {
+      font-size: clamp(26px, 4vw, 40px);
+      letter-spacing: -0.04em;
+      margin: 18px 0 8px;
+    }
+    p {
+      color: #adbdcd;
+      max-width: 80ch;
+    }
+    button {
+      cursor: pointer;
+      color: #07171a;
+      background: #64e1c7;
+      border: 0;
+      border-radius: 8px;
+      font: 600 15px system-ui;
+      padding: 12px 18px;
+    }
+    button:disabled {
+      opacity: 0.6;
+    }
+    #plot {
+      height: min(48vh, 600px);
+      min-height: 200px;
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 18px 0;
+      background: #0e1012;
+      display: grid;
+      place-items: center;
+      color: #adbdcd;
+    }
+    #report {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+      gap: 10px;
+    }
+    section {
+      padding: 14px;
+      background: #14202c;
+      border-radius: 10px;
+      color: #bfcedb;
+    }
+    strong {
+      display: block;
+      color: #72e5ca;
+      font-size: 23px;
+      font-variant-numeric: tabular-nums;
+    }
+    #status {
+      margin: 12px 0;
+    }
+  </style>
+  <a href="./">← PulseChart</a>
+  <h1>Browser benchmark</h1>
+  <p>
+    Load 20,000 synthetic one-minute candles, update the latest candle for 100
+    frames, then create and destroy 100 charts. Keep this tab visible and leave
+    the chart untouched while it runs.
+  </p>
+  <button>Run benchmark</button>
+  <div role="status" id="status">Ready · Runs locally without market data.</div>
+  <div id="report"></div>
+  <div id="plot">The test chart will appear here.</div>
+  <p>
+    Median and p95 measure time inside the Canvas draw routine, excluding the
+    first draw. They exclude browser compositing, network time and update
+    processing. Screen size, browser and load affect the results. The cleanup
+    check counts remaining DOM children and draws after immediate destruction.
+    It does not measure heap usage.
+  </p>
+  <script src="./lib/pulsechart.global.js"></script>
+  <script>
+    const host = document.querySelector('#plot'),
+      button = document.querySelector('button'),
+      statusLine = document.querySelector('#status'),
+      report = document.querySelector('#report');
+    const tick = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    function card(label, value) {
+      const box = document.createElement('section'),
+        number = document.createElement('strong');
+      number.textContent = value;
+      box.append(label, number);
+      report.append(box);
+    }
+    button.onclick = async () => {
+      button.disabled = true;
+      report.replaceChildren();
+      host.replaceChildren();
+      let chart;
+      try {
+        statusLine.textContent = 'Drawing 100 revisions…';
+        const rows = Array.from({ length: 20000 }, (_, i) => {
+          const open = 100 + Math.sin(i / 9) * 3,
+            close = open + Math.cos(i * 1.3);
+          return {
+            time: Date.UTC(2025, 0, 1) + i * 60000,
+            open,
+            high: open + 1.1,
+            low: open - 1.1,
+            close,
+          };
+        });
+        chart = PulseChart.init(host, { intervalMs: 60000, autoResize: false });
+        chart.setHistory(rows);
+        await tick();
+        await tick();
+        const first = chart.getMetrics(),
+          times = [],
+          size = host.clientWidth + ' × ' + host.clientHeight;
+        // Use one revision per frame so the scheduler does not combine the workload.
+        for (let i = 1; i <= 100; i++) {
+          const last = rows.at(-1);
+          chart.pushUpdate({
+            revision: i,
+            candle: { ...last, close: last.open + Math.cos(i / 6) },
+          });
+          await tick();
+          const m = chart.getMetrics();
+          if (
+            m.frames !== first.frames + i ||
+            m.storedBars !== 20000 ||
+            !m.visibleBars ||
+            size !== host.clientWidth + ' × ' + host.clientHeight
+          )
+            throw Error(
+              'Chart size or draw count changed. Keep the page still and retry.',
+            );
+          times.push(m.paintMs);
+        }
+        times.sort((a, b) => a - b);
+        card('Visible / stored', first.visibleBars + ' / ' + first.storedBars);
+        card('First draw', first.paintMs.toFixed(2) + ' ms');
+        card('Median draw', ((times[49] + times[50]) / 2).toFixed(2) + ' ms');
+        card('95th percentile', times[94].toFixed(2) + ' ms');
+        statusLine.textContent = 'Checking cleanup…';
+        // Exercise the public API in a separate host. Leave the benchmark chart visible.
+        const probe = document.createElement('div'),
+          checks = [];
+        probe.style.cssText =
+          'position:fixed;left:-500px;top:0;width:400px;height:240px';
+        document.body.append(probe);
+        try {
+          for (let i = 0; i < 100; i++) {
+            const c = PulseChart.init(probe);
+            try {
+              c.setHistory(rows.slice(0, 100));
+            } finally {
+              c.destroy();
+              c.destroy();
+            }
+            checks.push(c);
+          }
+          await tick();
+          await tick();
+          const remaining = probe.childElementCount,
+            draws = checks.reduce((n, c) => n + c.getMetrics().frames, 0);
+          card('Remaining nodes', remaining);
+          card('Late draws', draws);
+          statusLine.textContent =
+            (remaining || draws ? 'Review cleanup' : 'Completed') +
+            ' · ' +
+            size +
+            ' CSS pixels · DPR ' +
+            devicePixelRatio +
+            ' · 100 updates · 100 cleanup cycles';
+        } finally {
+          probe.remove();
+        }
+        const snapshot = host.querySelector('canvas').toDataURL();
+        chart.destroy();
+        chart = null;
+        const img = new Image();
+        img.src = snapshot;
+        img.alt = 'Final synthetic candle chart';
+        img.style.width = '100%';
+        host.append(img);
+      } catch (e) {
+        statusLine.textContent = 'Test incomplete · ' + e.message;
+      } finally {
+        chart?.destroy();
+        button.disabled = false;
+        button.textContent = 'Run again';
+      }
+    };
+  </script>
+</html>

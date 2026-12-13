@@ -1,6 +1,18 @@
 # PulseChart
 
-A Canvas candlestick library with two questions built into the demo. How did price travel between two closes? How much of that path did the feed actually observe?
+PulseChart is a framework-independent TypeScript candlestick library built on Canvas 2D. It lets you inspect a price move and see how much of that move the feed actually observed. The chart runs without a provider account or a charting dependency.
+
+[Live BTC/USD demo](https://pulsechart-minte.onrender.com/) · [Sample and fault injection](https://minte-sys.github.io/PulseChart/?feed=sample) · [Browser benchmark](https://minte-sys.github.io/PulseChart/benchmark.html) · [Design decisions](DECISIONS.md)
+
+## Try it in one minute
+
+Start with the sample link. It works independently of the market server.
+
+1. **Replay & Diff** — open the button at the bottom, select **Fault example**, then scrub to event **4 of 9**. An old revision arrives after a newer one. The green line keeps 104. The dashed line accepts the last arrival and falls to 96. Advance one event. An identical duplicate changes the count without changing the price.
+2. **Integrity** — close replay, turn on Integrity, expand **Fault injection** and choose **Out of order**. This time the update is a *newer* revision of an older candle. Hold **Hold to see original** in the inspector to compare the prior candle. The preview leaves the accepted data intact.
+3. **Journey** — inject **Gap**, then drag across the two blank intervals through the newest candle with Journey enabled. Compare the endpoint return, the largest observed decline between closes and the observed interval count. An orange segment marks the decline when one exists. A missing price could hide a larger loss.
+
+For live prices, open the live demo and wait for **Twelve Data · live**. Open **Feed log** if the provider is unavailable. The public bridge limits concurrent connections to three and accepts up to eight connection attempts per minute per server process. Use the sample link if the service is asleep or at capacity.
 
 ## Run locally
 
@@ -15,13 +27,25 @@ npm run dev -- --port 5173 --strictPort
 
 Open http://localhost:5173/ for the 1 Hz sample stream. No keys required. The demo and library build separately. Open examples/vanilla.html directly after the build for a standalone offline example, or visit http://localhost:5173/examples/vanilla.html while Vite is running.
 
-**Market mode** — copy .env.example to .env and enter your own TWELVE_DATA_API_KEY. Start `npm run market` in a second terminal and visit http://localhost:5173/?feed=market. Stop each terminal with Ctrl+C. Only the local Node bridge needs the ws dependency. The bridge accepts the local Vite origins on port 5173. Use BTC/USD 1m when stock exchanges are closed. Subscription access and update cadence depend on the account and instrument. Expand Feed log for errors.
+**Market mode** — copy .env.example to .env and enter your own TWELVE_DATA_API_KEY. Start `npm run market` in a second terminal and visit http://localhost:5173/?feed=market. Stop each terminal with Ctrl+C. The Node bridge uses `ws` in both local and hosted modes. The browser library has no runtime dependencies. The bridge accepts the local Vite origins on port 5173. Use BTC/USD 1m when stock exchanges are closed. Subscription access and update cadence depend on the account and instrument. Expand Feed log for errors.
 
-## Reproduce the two workflows
+## Controls and recovery
 
-1. Enable Integrity in sample mode. Expand Fault injection. Choose Out of order. The latest revision replaces an earlier candle. Hold **Hold to see original** to compare the prior OHLC snapshot on the canvas, then release. This is a visual preview. The stored series and analytics keep the accepted revision. Inject Duplicate, Delay and Gap. Two empty intervals appear in amber. Disconnect pauses the simulator and resumes it after 2.5 seconds.
-2. Enable Journey and drag across a rise and decline. The orange segment identifies the biggest observed close-to-close decline from an earlier peak. Compare that to the overall return. Drag across a gap to see the observed bar count and warning. A missing price could hide a deeper decline.
-3. Drag normally to pan, scroll or pinch to zoom. Crosshairs snap to the nearest time slot. Live follows the latest bar. Keyboard shortcuts are I, J, R, L and Escape. The performance readout reports the latest synchronous drawing duration, excluding browser compositing, plus visible and stored candle counts.
+- Drag to pan, scroll or pinch to zoom, and hover or hold a touch on a candle to inspect it. **Live** returns to the current bar. **Reset** restores the starting zoom. Keyboard shortcuts include I, J, R, L and Escape.
+- In sample mode, **Delay** injects a snapshot roughly 5.5 seconds old. **Disconnect** pauses the simulator for 2.5 seconds. The market adapter handles actual socket closures separately. The automated feed tests exercise snapshot reconciliation and stale socket callbacks.
+- **Recorded window** freezes up to 120 recent normalized snapshots and status events for 10× playback. Select it again for a fresh copy. The active feed continues independently. A clean stream can produce identical lines. Only the synthetic example deliberately forces a stale close.
+
+## Reproduce the benchmark
+
+After `npm run build`, open `dist/benchmark.html` directly or start `npm run preview` and append `/benchmark.html` to the printed URL. Choose **Run benchmark** and leave the tab visible without resizing it. No API key is needed.
+
+| Check | Interpretation |
+| --- | --- |
+| 20,000 synthetic candles | Compare visible bars with retained bars at the default zoom. |
+| 100 updates to the last candle | One revision per frame. First draw is separate from the median and 95th percentile of synchronous drawing time. |
+| 100 immediate mount and destroy cycles | Each instance receives history and two destroy calls. Expect zero remaining child nodes and zero draws from those instances after two animation frames. |
+
+Report browser, viewport and device pixel ratio alongside timings. The test excludes transport, update processing and browser compositing. A clean result checks pending draws and DOM removal. Heap retention and long-running socket behavior require separate profiling.
 
 ## Embed the library
 
@@ -48,6 +72,10 @@ Use the ES module in dist/lib/pulsechart.js or the standalone script in dist/lib
 | setTheme(theme), setIntegrityLens(bool), previewCorrection(bool), setJourneyMode(bool), clearJourney() | Control chart inspection. |
 | onCrosshair, onRangeSelect, onIntegrity, onViewDetached | Pass a callback and keep the returned unsubscribe function. |
 | getMetrics(), destroy() | Read draw metrics or release the observer, pending frame, canvas and input handlers. Destruction is idempotent. External feed owners close their own connections. |
+
+## Host the demo
+
+For a static demo, serve the built `dist/` directory. For live mode, run `npm ci --include=dev && npm run build`, then start `node market-bridge.mjs` with the hosting service's `PORT` and server-side `TWELVE_DATA_API_KEY`. Use HTTPS with WebSocket upgrades on `/market`. Without the key, hosted mode serves the sample demo. The HTTP endpoint `/healthz` reports process availability only. Verify the provider separately in **Feed log**. Append `?feed=sample` to the hosted root to exercise simulated faults.
 
 ## Architecture and limits
 

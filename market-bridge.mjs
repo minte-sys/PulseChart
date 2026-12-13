@@ -27,6 +27,7 @@ if (hosted) {
   let html = readFileSync('dist/index.html', 'utf8');
   if (key) html = html.replace('</head>', '<meta name="pulse-market" content="enabled"></head>');
   assets.set('/', ['text/html; charset=utf-8', html]);
+  assets.set('/benchmark.html', ['text/html; charset=utf-8', readFileSync('dist/benchmark.html')]);
   for (const dir of ['assets','lib']) {
     for (const file of readdirSync(join('dist',dir))) {
       const mime = {'.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'}[extname(file)];
