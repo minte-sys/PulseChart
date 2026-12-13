@@ -1,0 +1,28 @@
+{
+  "name": "pulsechart",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build --base ./ && npm run library",
+    "preview": "vite preview",
+    "library": "vite build --config vite.lib.mjs && tsc -p tsconfig.lib.json",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "market": "node --env-file=.env market-bridge.mjs",
+    "size": "node size.mjs"
+  },
+  "devDependencies": {
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0",
+    "ws": "^8.23.2"
+  },
+  "module": "./dist/lib/pulsechart.js",
+  "types": "./dist/lib/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/lib/types/index.d.ts",
+      "import": "./dist/lib/pulsechart.js"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+# Product and engineering decisions
+
+## Reference review
+
+This is a qualitative feature comparison. It does not establish that another product lacks a feature or measure its runtime.
+
+| Reference | What informed this implementation |
+| --- | --- |
+| [TradingView measurement tools](https://www.tradingview.com/support/solutions/43000516996-date-and-price-range-drawing-tools/) | Endpoint price and time changes are useful. A positive endpoint return can hide a large interim loss, so the range tool marks the worst observed drawdown. |
+| [Lightweight Charts](https://tradingview.github.io/lightweight-charts/docs) | Separate history replacement and incremental updates. Add an explicit revision contract for replayed snapshots. |
+| [Highcharts Stock](https://www.highcharts.com/docs/stock/data-grouping) | Grouping changes how extremes are represented. Keep individual OHLC values and request interval-specific market bars. Very dense zoom levels can overlap. |
+| [amCharts gapless axis](https://www.amcharts.com/docs/v5/charts/xy-chart/axes/gapless-date-axis/) | Compressing empty periods saves space. Elapsed-time spacing makes missing observations measurable. Clock gaps require user interpretation on closed exchanges. |
+| [ECharts slider issue](https://github.com/apache/echarts/issues/20972) | Narrow slider targets can become awkward. Dragging and pinching work across the plotting surface. |
+| [uPlot](https://github.com/leeoniya/uPlot) | Keep the renderer small, put transport and simulation in optional demo modules. |
+| [D3 zoom](https://d3js.org/d3-zoom) | Invert coordinates to preserve the time under the cursor during zoom, subject to dataset bounds. |
+
+## Decisions visible in the code
+
+An early preview reset canvas dimensions every redraw. The controller now reallocates only when the pixel dimensions change and coalesces invalidations with requestAnimationFrame. A preview zoom limit based on candle count hid older data across long gaps. Bounds now use elapsed time. On narrow screens, an overlaid inspector obscured part of the selection, so the inspector gets its own grid row.
+
+A late revision can change a chart after a user has inspected it. Integrity keeps the latest historical OHLC correction and lets the user temporarily preview the original candle. The view never rewrites accepted data. Corrections use per-bar revision numbers, independent of arrival time. The simulator supplies controlled fault cases. A provider refresh can legitimately revise a closed bar.
+
+Journey measures first close to last close. For each observed close, track the earlier running peak and retain the lowest ratio of current close to that peak minus one. Using a candle's high followed by its low would assume an intrabar order that OHLC cannot prove. Flat moves are ignored in reversal counts. The endpoint return uses the first and last observed bars inside the selection. Coverage counts all requested time slots. These percentage metrics target positive prices.
+
+The chart leaves authentication, reconnection and the provider-specific price stream with the host. This keeps the embed independent of Twelve Data. Indicator catalogs, order entry and persistent accounts were outside the two inspection workflows.
