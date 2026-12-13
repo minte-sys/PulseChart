@@ -51,7 +51,11 @@ export const marketFeed: Feed = (symbol, step, sink) => {
   function connect() {
     if (dead) return;
     const params = new URLSearchParams({ symbol, step: String(step) });
-    const ws = new WebSocket('ws://127.0.0.1:8787/?' + params);
+    const hosted = typeof document !== 'undefined' && document.querySelector('meta[name="pulse-market"]');
+    const endpoint = hosted
+      ? (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/market?'
+      : 'ws://127.0.0.1:8787/?';
+    const ws = new WebSocket(endpoint + params);
     socket = ws;
     let loaded = false,
       streaming = false,
@@ -132,7 +136,7 @@ export const marketFeed: Feed = (symbol, step, sink) => {
       const delay = Math.min(30000, 1500 * 2 ** Math.min(5, attempt++));
       sink.status({ state: 'reconnecting', attempt, retryInMs: delay });
       sink.log(
-        'Check the local bridge on port 8787. Retrying in ' +
+        'Connection lost. Retrying in ' +
           delay / 1000 +
           's.',
       );

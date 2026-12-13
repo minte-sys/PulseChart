@@ -5,8 +5,9 @@ const app = document.querySelector<HTMLElement>('#app')!;
 const local =
   ['localhost', '127.0.0.1'].includes(location.hostname) &&
   location.port === '5173';
-const market =
-  local && new URLSearchParams(location.search).get('feed') === 'market';
+const hosted = !!document.querySelector('meta[name="pulse-market"]');
+const feed = new URLSearchParams(location.search).get('feed');
+const market = hosted ? feed !== 'sample' : local && feed === 'market';
 const demo = mountDemo(app, { symbol: market ? 'BTC/USD' : 'AAPL' });
 demo.attachEngine(
   createPulseChartAdapter(
@@ -22,7 +23,7 @@ switcher.href = market ? '?feed=sample' : '?feed=market';
 switcher.style.cssText =
   'color:var(--accent);font-size:12px;white-space:nowrap';
 const connection = app.querySelector<HTMLElement>('[data-pc="conn"]')!;
-if (local) connection.before(switcher);
+if (local || hosted) connection.before(switcher);
 const label = connection.querySelector<HTMLElement>('.conn-label')!;
 const refresh = () => {
   const state = connection.dataset.state;

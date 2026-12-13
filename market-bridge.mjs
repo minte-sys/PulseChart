@@ -1,8 +1,11 @@
-// Local demo only. The browser never receives the provider key.
+import { createServer } from 'node:http';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, extname } from 'node:path';
 import WebSocket, { WebSocketServer } from 'ws';
 const key = process.env.TWELVE_DATA_API_KEY?.trim();
-if (!key)
-  throw Error('Set TWELVE_DATA_API_KEY in .env and restart the bridge.');
+const hosted = Boolean(process.env.PORT);
+const port = Number(process.env.PORT || 8787);
+if (!key && !hosted) throw Error('Set TWELVE_DATA_API_KEY in .env');
 const intervals = new Map([
   [60000, '1min'],
   [300000, '5min'],
@@ -18,21 +21,40 @@ const symbols = new Set([
   'MSFT',
   'EUR/USD',
 ]);
-const server = new WebSocketServer({
-  host: '127.0.0.1',
-  port: 8787,
-  maxPayload: 1024,
-  verifyClient: ({ origin, req }) =>
-    /^http:\/\/(localhost|127\.0\.0\.1):5173$/.test(origin) &&
-    req.headers.host === '127.0.0.1:8787',
+// Only serve packaged assets. Never map requests to the project directory.
+const assets = new Map();
+if (hosted) {
+  let html = readFileSync('dist/index.html', 'utf8');
+  if (key) html = html.replace('</head>', '<meta name="pulse-market" content="enabled"></head>');
+  assets.set('/', ['text/html; charset=utf-8', html]);
+  for (const dir of ['assets','lib']) {
+    for (const file of readdirSync(join('dist',dir))) {
+      const mime = {'.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'}[extname(file)];
+      if(mime) assets.set('/'+dir+'/'+file,[mime,readFileSync(join('dist',dir,file))]);
+    }
+  }
+}
+const http = createServer((req,res)=>{
+  const path = req.url.split('?')[0];
+  if(path==='/healthz'){res.writeHead(200,{'Content-Type':'text/plain'});res.end('ok');return}
+  const asset=assets.get(path==='/index.html'?'/':path);
+  if(!asset){res.writeHead(404);res.end();return}
+  res.writeHead(200,{'Content-Type':asset[0],'X-Content-Type-Options':'nosniff','Cache-Control':'no-cache'});
+  res.end(asset[1]);
 });
-server.on('listening', () =>
-  console.log('Market bridge ready. Open http://localhost:5173/?feed=market'),
-);
-server.on('error', () => {
-  console.error('Cannot bind port 8787. Check for an existing bridge.');
-  process.exitCode = 1;
+const server=new WebSocketServer({
+  server:http, path:hosted?'/market':'/', maxPayload:1024,
+  verifyClient:({origin,req})=>{
+    if(!key)return false;
+    if(hosted){
+      const name=process.env.RENDER_EXTERNAL_HOSTNAME || req.headers.host;
+      return req.headers.host===name && origin==='https://'+name;
+    }
+    return ['http://localhost:5173','http://127.0.0.1:5173'].includes(origin)&&req.headers.host==='127.0.0.1:8787';
+  }
 });
+http.listen(port,hosted?'0.0.0.0':'127.0.0.1',()=>console.log('PulseChart running on '+port+(key?' with market enabled':' in sample mode')));
+const requests=[];
 server.on('connection', (client, req) => {
   const query = new URL(req.url, 'http://localhost').searchParams;
   const symbol = query.get('symbol'),
@@ -40,6 +62,16 @@ server.on('connection', (client, req) => {
   if (!symbols.has(symbol) || !intervals.has(step)) {
     client.close(1008, 'Unsupported request');
     return;
+  }
+  // Bound provider traffic on the public demo.
+  if(hosted){
+    const now=Date.now()
+    while(requests.length && requests[0]<=now-60000)requests.shift()
+    if(requests.length>=8 || server.clients.size>3){
+      client.send(JSON.stringify({error:'Demo at capacity. Try Sample or retry in one minute.'}))
+      client.close(1013);return
+    }
+    requests.push(now)
   }
   const abort = new AbortController();
   const upstream = new WebSocket(
