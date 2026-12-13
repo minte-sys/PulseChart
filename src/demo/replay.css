@@ -1,0 +1,76 @@
+.pc-demo .pc-replay-open,
+.pc-replay button {
+  font: 600 12px system-ui;
+  cursor: pointer;
+  border: 1px solid #355568;
+  background: #132735;
+  color: #87dafe;
+  border-radius: 6px;
+  padding: 4px 9px;
+  white-space: nowrap;
+}
+.pc-replay {
+  box-sizing: border-box;
+  width: min(94vw, 690px);
+  margin: auto;
+  background: #101822;
+  color: #eef6ff;
+  border: 1px solid #33475f;
+  border-radius: 16px;
+  padding: 20px;
+  font: 14px/1.5 system-ui;
+  color-scheme: dark;
+}
+.pc-replay::backdrop {
+  background: #020610bb;
+}
+.pc-replay :is(header, footer, nav) {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.pc-replay header {
+  justify-content: space-between;
+  font-size: 19px;
+}
+.pc-replay button {
+  padding: 7px 11px;
+}
+.pc-replay button:hover {
+  background: #234562;
+}
+.pc-replay canvas {
+  width: 100%;
+  display: block;
+  background: #0a111a;
+  border-radius: 10px;
+  margin: 12px 0;
+}
+.pc-replay input {
+  accent-color: #45dfbe;
+}
+.pc-replay footer input {
+  flex: 1;
+  min-width: 0;
+}
+.pc-replay b {
+  color: #45dfbe;
+  margin-right: 14px;
+}
+.pc-replay label {
+  color: #ffb464;
+}
+.pc-replay p,
+.pc-replay small {
+  color: #aec0d3;
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  .pc-demo .devpanel summary .dev-count {
+    display: none;
+  }
+  .pc-replay {
+    padding: 12px;
+  }
+}

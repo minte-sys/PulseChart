@@ -1,3 +1,6 @@
+import { record } from './demo/replayModel';
+import { mountReplay } from './demo/replay';
+import { sampleFeed } from './demo/sampleFeed';
 import { mountDemo } from './demo/Demo';
 import { createPulseChartAdapter } from './demo/createPulseChartAdapter';
 import { marketFeed } from './demo/marketFeed';
@@ -9,12 +12,9 @@ const hosted = !!document.querySelector('meta[name="pulse-market"]');
 const feed = new URLSearchParams(location.search).get('feed');
 const market = hosted ? feed !== 'sample' : local && feed === 'market';
 const demo = mountDemo(app, { symbol: market ? 'BTC/USD' : 'AAPL' });
+const recorder = record(market ? marketFeed : sampleFeed);
 demo.attachEngine(
-  createPulseChartAdapter(
-    demo.chartContainer,
-    demo.getState(),
-    market ? marketFeed : undefined,
-  ),
+  createPulseChartAdapter(demo.chartContainer, demo.getState(), recorder.feed),
   { sampleData: !market },
 );
 const switcher = document.createElement('a');
@@ -50,7 +50,9 @@ if (market) {
   const sub = app.querySelector<HTMLElement>('.dev-sub')!;
   sub.textContent = 'Coverage includes closed hours · continuous time scale';
 }
+const removeReplay = mountReplay(app, recorder.snapshot);
 import.meta.hot?.dispose(() => {
+  removeReplay();
   observer.disconnect();
   demo.destroy();
 });
